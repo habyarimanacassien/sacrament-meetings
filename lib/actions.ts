@@ -1,16 +1,19 @@
 'use server';
 
 /**
- * Server Actions for creating, updating, and deleting meetings.
+ * Server Actions for signing in and out, and for creating, updating, and
+ * deleting meetings.
  *
- * Every export of a 'use server' file becomes a POST endpoint, so nothing
- * that arrives here is trusted: all form values are validated with Zod
- * before they reach the database. (Sign-in checks are added in Week 05.)
+ * Every export of a 'use server' file becomes a POST endpoint that anyone
+ * can call, so nothing that arrives here is trusted: each meeting action
+ * checks for a signed-in leader first, then validates the form with Zod.
  */
 
+import { AuthError } from 'next-auth';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { auth, signIn, signOut } from '@/auth';
 import { isSunday, isValidIsoDate } from './dates';
 import { NO_HYMN, isSacramentMeeting } from './meeting-labels';
 import * as db from './meetings-db';
@@ -280,7 +283,46 @@ const MeetingIdSchema = z.coerce
   .refine(db.isValidMeetingId, 'Invalid meeting id.');
 
 // ---------------------------------------------------------------------------
-// Server Actions
+// Authentication
+// ---------------------------------------------------------------------------
+
+/**
+ * Stops the action unless a bishopric leader is signed in. proxy.ts already
+ * guards the pages, but Server Actions can be called directly with a POST
+ * request, so each one checks the session again on the server.
+ */
+async function requireLeader() {
+  const session = await auth();
+  if (!session?.user) redirect('/login');
+  return session;
+}
+
+/** Used by the login form: useActionState(authenticate, undefined). */
+export async function authenticate(
+  prevState: string | undefined,
+  formData: FormData,
+): Promise<string | undefined> {
+  try {
+    // formData holds email, password, and redirectTo (the page to open next).
+    await signIn('credentials', formData);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return error.type === 'CredentialsSignin'
+        ? 'Invalid email or password.'
+        : 'Something went wrong. Please try again.';
+    }
+    // A successful sign-in "throws" a redirect: let Next.js handle it.
+    throw error;
+  }
+}
+
+/** Used by the Sign out button in the header. */
+export async function signOutAction(): Promise<void> {
+  await signOut({ redirectTo: '/' });
+}
+
+// ---------------------------------------------------------------------------
+// Meeting Server Actions
 // ---------------------------------------------------------------------------
 
 /** Used by the create form: useActionState(createMeeting, initialState). */
@@ -288,6 +330,8 @@ export async function createMeeting(
   prevState: State,
   formData: FormData,
 ): Promise<State> {
+  await requireLeader();
+
   const validatedFields = MeetingFormSchema.safeParse(readMeetingForm(formData));
 
   if (!validatedFields.success) {
@@ -320,6 +364,8 @@ export async function updateMeeting(
   prevState: State,
   formData: FormData,
 ): Promise<State> {
+  await requireLeader();
+
   const parsedId = MeetingIdSchema.safeParse(id);
   if (!parsedId.success) {
     return { message: 'This meeting could not be found. It may have been deleted.' };
@@ -357,6 +403,8 @@ export async function updateMeeting(
  * refreshes that list in place and keeps the user's search and page.
  */
 export async function deleteMeeting(formData: FormData): Promise<void> {
+  await requireLeader();
+
   const parsedId = MeetingIdSchema.safeParse(formData.get('id'));
   if (!parsedId.success) {
     throw new Error('Could not delete the meeting: the meeting id is invalid.');

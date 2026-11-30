@@ -6,9 +6,11 @@ import type { SacramentMeeting } from '@/lib/types';
 
 interface MeetingCardProps {
   meeting: SacramentMeeting;
+  /** True when a leader is signed in: shows the Edit and Delete buttons. */
+  canManage?: boolean;
 }
 
-export default function MeetingCard({ meeting }: MeetingCardProps) {
+export default function MeetingCard({ meeting, canManage = false }: MeetingCardProps) {
   const dateLabel = formatLongDate(meeting.date);
 
   return (
@@ -31,16 +33,18 @@ export default function MeetingCard({ meeting }: MeetingCardProps) {
           : 'No ward sacrament meeting this Sunday.'}
       </p>
 
-      {/* relative z-10 lifts the actions above the card's link overlay. */}
-      <div className="relative z-10 mt-auto flex items-center gap-2 border-t border-line pt-3">
-        <Link
-          href={`/meetings/${meeting.id}/edit`}
-          className="rounded-md border border-line px-3 py-1 text-sm font-semibold text-brand-dark hover:bg-brand-soft"
-        >
-          Edit<span className="sr-only"> meeting on {dateLabel}</span>
-        </Link>
-        <DeleteMeetingForm id={meeting.id} dateLabel={dateLabel} />
-      </div>
+      {/* Leaders only. relative z-10 lifts the buttons above the link overlay. */}
+      {canManage && (
+        <div className="relative z-10 mt-auto flex items-center gap-2 border-t border-line pt-3">
+          <Link
+            href={`/meetings/${meeting.id}/edit`}
+            className="rounded-md border border-line px-3 py-1 text-sm font-semibold text-brand-dark hover:bg-brand-soft"
+          >
+            Edit<span className="sr-only"> meeting on {dateLabel}</span>
+          </Link>
+          <DeleteMeetingForm id={meeting.id} dateLabel={dateLabel} />
+        </div>
+      )}
     </article>
   );
 }

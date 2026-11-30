@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import NavLinks, { type NavItem } from '@/components/NavLinks';
+import UserMenu from '@/components/UserMenu';
 import { toIsoDate } from '@/lib/dates';
 import { site } from '@/lib/site';
 
@@ -42,9 +43,15 @@ export default function Header() {
             </Suspense>
           </p>
         </div>
-        <Suspense fallback={null}>
-          <NavLinks items={mainNav} label="Main" variant="header" />
-        </Suspense>
+        <div className="flex flex-wrap items-center gap-3">
+          <Suspense fallback={null}>
+            <NavLinks items={mainNav} label="Main" variant="header" />
+          </Suspense>
+          {/* Reads the session cookie, so it streams in on each request. */}
+          <Suspense fallback={null}>
+            <UserMenu />
+          </Suspense>
+        </div>
       </div>
     </header>
   );

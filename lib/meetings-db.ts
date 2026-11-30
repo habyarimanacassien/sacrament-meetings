@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { neon } from '@neondatabase/serverless';
 import type {
   Hymn,
@@ -148,19 +149,23 @@ export function isValidMeetingId(id: number): boolean {
   return Number.isInteger(id) && id >= 1 && id <= MAX_SERIAL_ID;
 }
 
-export async function getMeetingById(
-  id: number,
-): Promise<SacramentMeeting | null> {
-  if (!isValidMeetingId(id)) return null;
+/**
+ * One meeting by id, or null. Wrapped in React's cache() so that
+ * generateMetadata() and the page share one database query per request.
+ */
+export const getMeetingById = cache(
+  async (id: number): Promise<SacramentMeeting | null> => {
+    if (!isValidMeetingId(id)) return null;
 
-  const rows = await sql`
-    SELECT *, to_char(date, 'YYYY-MM-DD') AS iso_date
-    FROM meetings
-    WHERE id = ${id}
-  `;
-  const row = (rows as MeetingRow[])[0];
-  return row ? toMeeting(row) : null;
-}
+    const rows = await sql`
+      SELECT *, to_char(date, 'YYYY-MM-DD') AS iso_date
+      FROM meetings
+      WHERE id = ${id}
+    `;
+    const row = (rows as MeetingRow[])[0];
+    return row ? toMeeting(row) : null;
+  },
+);
 
 /** Everything needed to save a meeting; the database assigns the id. */
 export type MeetingInput = Omit<SacramentMeeting, 'id'>;

@@ -11,12 +11,33 @@ const inter = Inter({
   display: 'swap',
 });
 
+/**
+ * Site-wide defaults. Every page inherits these; a page's own `metadata`
+ * or `generateMetadata` overrides only the fields it sets.
+ */
 export const metadata: Metadata = {
+  // Turns relative URLs (like the Open Graph image) into full URLs.
+  metadataBase: new URL(site.url),
   title: {
     default: `${site.appName} | ${site.wardName}`,
-    template: `%s | ${site.wardName}`,
+    template: `%s | ${site.wardName}`, // "Meetings" → "Meetings | Maple Grove Ward"
   },
   description: site.description,
+  applicationName: site.appName,
+  keywords: ['sacrament meeting', 'program', 'bishopric', 'ward', site.wardName],
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    siteName: site.appName,
+    title: `${site.appName} | ${site.wardName}`,
+    description: site.description,
+    url: '/',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${site.appName} | ${site.wardName}`,
+    description: site.description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

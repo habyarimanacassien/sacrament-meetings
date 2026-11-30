@@ -6,9 +6,12 @@ import MeetingSearch from '@/components/MeetingSearch';
 import MeetingsSkeleton from '@/components/MeetingsSkeleton';
 import Pagination from '@/components/Pagination';
 import { getMeetings, getMeetingsTotalPages } from '@/lib/meetings-db';
+import { getCurrentLeader } from '@/lib/session';
 
 export const metadata: Metadata = {
   title: 'Meetings',
+  description:
+    'Search past and upcoming sacrament meetings by speaker, leader, or meeting type, and open any Sunday to view or print its program.',
 };
 
 type SearchParams = PageProps<'/meetings'>['searchParams'];
@@ -25,11 +28,13 @@ async function MeetingResults({ searchParams }: { searchParams: SearchParams }) 
   const query = typeof params.query === 'string' ? params.query.trim() : '';
   const currentPage = toPageNumber(params.page);
 
-  // The two queries don't depend on each other, so run them together.
-  const [meetings, totalPages] = await Promise.all([
+  // These don't depend on each other, so run them together.
+  const [meetings, totalPages, leader] = await Promise.all([
     getMeetings(query, currentPage),
     getMeetingsTotalPages(query),
+    getCurrentLeader(),
   ]);
+  const canManage = Boolean(leader);
 
   if (meetings.length === 0) {
     let message = 'No meetings have been planned yet.';
@@ -53,12 +58,27 @@ async function MeetingResults({ searchParams }: { searchParams: SearchParams }) 
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {meetings.map((meeting) => (
           <li key={meeting.id}>
-            <MeetingCard meeting={meeting} />
+            <MeetingCard meeting={meeting} canManage={canManage} />
           </li>
         ))}
       </ul>
       <Pagination totalPages={totalPages} />
     </>
+  );
+}
+
+/** "+ New meeting" is only shown to a signed-in leader. */
+async function NewMeetingLink() {
+  const leader = await getCurrentLeader();
+  if (!leader) return null;
+
+  return (
+    <Link
+      href="/meetings/new"
+      className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+    >
+      + New meeting
+    </Link>
   );
 }
 
@@ -78,12 +98,10 @@ export default function MeetingsPage({ searchParams }: PageProps<'/meetings'>) {
             Choose a Sunday to see the full agenda or print the program.
           </p>
         </div>
-        <Link
-          href="/meetings/new"
-          className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          + New meeting
-        </Link>
+        {/* Reads the session cookie, so it streams in on each request. */}
+        <Suspense fallback={null}>
+          <NewMeetingLink />
+        </Suspense>
       </div>
 
       {/* useSearchParams() in MeetingSearch needs a Suspense boundary. */}
